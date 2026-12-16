@@ -12,8 +12,9 @@
 #define SERVER_BASE_URL "http://192.168.1.10:5000"
 
 // ==========================================
-// 2. Pemetaan Pin ESP32-S3
+// 2. Pemetaan Pin ESP32 / ESP32-S3
 // ==========================================
+#define PIN_STATUS_LED  2     // LED indikator bawaan board
 #define PIN_DHT         4     // Sensor suhu & kelembapan DHT22
 #define DHT_TYPE        DHT22
 
@@ -30,17 +31,8 @@
 // Ubah ke false jika modul relay Anda aktif HIGH.
 #define RELAY_ACTIVE_LOW true
 
-// Pin I2S opsional untuk tahap 2 (Mikrofon INMP441 & Speaker MAX98357A)
-#define PIN_I2S_MIC_WS  15
-#define PIN_I2S_MIC_SCK 16
-#define PIN_I2S_MIC_SD  17
-
-#define PIN_I2S_SPK_LRC 38
-#define PIN_I2S_SPK_BCLK 39
-#define PIN_I2S_SPK_DIN 40
-
 // ==========================================
-// 3. Interval Polling & Pengiriman Data
+// 3. Interval Non-Blocking (tanpa delay panjang)
 // ==========================================
 #define SENSOR_INTERVAL_MS   60000UL  // Kirim data sensor setiap 1 menit
 #define ACTUATOR_INTERVAL_MS 3000UL   // Cek perintah relay & OLED setiap 3 detik
