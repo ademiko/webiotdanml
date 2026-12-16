@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kubo — Robot Asisten Meja Pintar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- Halaman Login -->
+  <section id="login-view" class="login-screen" aria-label="Halaman Masuk">
+    <div class="voxel-hills" aria-hidden="true"></div>
+    <div class="login-card card">
+      <div class="login-brand">
+        <div class="kubo-logo" aria-hidden="true">
+          <span class="kubo-leaf"></span>
+          <span class="kubo-eyes">■ ■</span>
+        </div>
+        <h1 class="pixel-title">Kubo</h1>
+        <p class="muted">Asisten meja belajar &amp; pemantau kamar</p>
+      </div>
+      <form id="login-form" class="stack-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" placeholder="mahasiswa@kampus.ac.id" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Kata sandi</label>
+          <input id="login-password" type="password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Masuk ke Kubo</button>
+        <p class="caption">Mode demo lokal: gunakan email dan sandi apa saja.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Shell Aplikasi Utama -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="navbar">
+      <div class="navbar-inner container">
+        <a href="#dashboard" class="brand" data-page="dashboard">
+          <span class="kubo-logo-sm" aria-hidden="true">■</span>
+          <span class="brand-name">Kubo</span>
+        </a>
+        <nav class="nav-links" aria-label="Menu utama">
+          <button class="nav-btn active" data-page="dashboard">Dashboard</button>
+          <button class="nav-btn" data-page="tugas">Tugas</button>
+          <button class="nav-btn" data-page="riwayat">Riwayat</button>
+          <button class="nav-btn" data-page="pengaturan">Pengaturan</button>
+        </nav>
+        <button id="logout-btn" class="btn btn-secondary btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Banner Status Koneksi Robot -->
+      <div id="robot-alert" class="alert-banner hidden" role="status">
+        <span id="robot-alert-text"></span>
+      </div>
+
+      <!-- HALAMAN: DASHBOARD -->
+      <section id="page-dashboard" class="page active">
+        <div class="hero-card">
+          <div class="hero-text">
+            <span class="hero-badge" id="oled-status-badge">Siap menemani</span>
+            <h1 class="hero-title">Halo, waktunya belajar</h1>
+            <p class="hero-task" id="nearest-task-text">Memuat tugas terdekat...</p>
+            <div class="hero-actions">
+              <button id="pomodoro-btn" class="btn btn-primary">Mulai belajar</button>
+              <span id="pomodoro-timer" class="timer-pill hidden">00:00</span>
+            </div>
+          </div>
+
+          <!-- Ilustrasi Voxel Meja & Maskot Robot Kubo (SVG buatan sendiri) -->
+          <div class="hero-illustration">
+            <svg viewBox="0 0 280 200" class="voxel-scene" role="img" aria-label="Ilustrasi meja belajar balok dengan robot Kubo">
+              <!-- Jendela & langit pagi -->
+              <rect x="145" y="16" width="115" height="92" rx="10" fill="#DDF0FF" stroke="#B57A4E" stroke-width="6" />
+              <line x1="202" y1="16" x2="202" y2="108" stroke="#B57A4E" stroke-width="4" />
+              <line x1="145" y1="62" x2="260" y2="62" stroke="#B57A4E" stroke-width="4" />
+              <circle cx="232" cy="40" r="12" fill="#FFF2B2" />
+              <!-- Meja balok kayu -->
+              <rect x="20" y="138" width="240" height="20" rx="6" fill="#B57A4E" />
+              <rect x="34" y="158" width="18" height="34" fill="#8C5B36" />
+              <rect x="228" y="158" width="18" height="34" fill="#8C5B36" />
+              <!-- Buku -->
+              <rect x="36" y="122" width="54" height="16" rx="3" fill="#6BAF5D" />
+              <rect x="42" y="110" width="44" height="12" rx="3" fill="#44722F" />
+              <!-- Antena & daun robot -->
+              <rect x="137" y="42" width="6" height="18" fill="#8C5B36" />
+              <path d="M140 42 C140 28, 158 26, 160 36 C152 44, 142 44, 140 42 Z" fill="#6BAF5D" />
+              <!-- Badan kubus krem -->
+              <rect x="100" y="60" width="80" height="78" rx="12" fill="#F5E6D3" stroke="#2F2A26" stroke-width="3" />
+              <!-- Layar OLED -->
+              <rect x="112" y="76" width="56" height="36" rx="6" fill="#2F2A26" />
+              <text id="svg-oled-eyes" x="140" y="100" text-anchor="middle" fill="#A7D8FF" font-family="monospace" font-size="16" font-weight="700">■ ■</text>
+              <!-- Pot tanaman kecil -->
+              <rect x="206" y="118" width="26" height="20" rx="4" fill="#B57A4E" />
+              <circle cx="219" cy="110" r="10" fill="#6BAF5D" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 4 Kartu Sensor -->
+        <div class="sensor-grid">
+          <article class="card sensor-card">
+            <div class="sensor-head">
+              <span class="sensor-icon" aria-hidden="true">🌡️</span>
+              <span class="sensor-name">Suhu</span>
+            </div>
+            <div class="sensor-value-row">
+              <span id="val-suhu" class="sensor-value">--</span>
+              <span class="sensor-unit">°C</span>
+            </div>
+            <p id="time-suhu" class="caption">Belum ada data</p>
+          </article>
+
+          <article class="card sensor-card">
+            <div class="sensor-head">
+              <span class="sensor-icon" aria-hidden="true">💧</span>
+              <span class="sensor-name">Kelembapan</span>
+            </div>
+            <div class="sensor-value-row">
+              <span id="val-lembap" class="sensor-value">--</span>
+              <span class="sensor-unit">%</span>
+            </div>
+            <p id="time-lembap" class="caption">Belum ada data</p>
+          </article>
+
+          <article class="card sensor-card">
+            <div class="sensor-head">
+              <span class="sensor-icon" aria-hidden="true">☀️</span>
+              <span class="sensor-name">Cahaya</span>
+            </div>
+            <div class="sensor-value-row">
+              <span id="val-cahaya" class="sensor-value">--</span>
+              <span class="sensor-unit">lux</span>
+            </div>
+            <p id="time-cahaya" class="caption">Belum ada data</p>
+          </article>
+
+          <article class="card sensor-card">
+            <div class="sensor-head">
+              <span class="sensor-icon" aria-hidden="true">🏃</span>
+              <span class="sensor-name">Gerak</span>
+            </div>
+            <div class="sensor-value-row">
+              <span id="val-gerak" class="sensor-value sensor-text">--</span>
+            </div>
+            <p id="time-gerak" class="caption">Belum ada data</p>
+          </article>
+        </div>
+
+        <!-- Grafik & Saklar Relay -->
+        <div class="dashboard-bottom">
+          <article class="card chart-card">
+            <div class="card-header">
+              <h2>Grafik Suhu &amp; Kelembapan</h2>
+              <button id="simulate-sensor-btn" class="btn btn-secondary btn-sm">Simulasi data</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="sensor-chart" aria-label="Grafik suhu dan kelembapan"></canvas>
+            </div>
+          </article>
+
+          <div class="controls-col">
+            <article class="card actuator-card">
+              <div class="actuator-row">
+                <div>
+                  <h3>Lampu Meja</h3>
+                  <p id="status-lampu-text" class="status-label">Mati</p>
+                </div>
+                <button id="toggle-lampu-btn" class="btn btn-primary btn-sm">Nyalakan</button>
+              </div>
+              <div class="mode-row">
+                <span class="caption">Mode:</span>
+                <button id="mode-lampu-btn" class="mode-chip">Manual</button>
+              </div>
+            </article>
+
+            <article class="card actuator-card">
+              <div class="actuator-row">
+                <div>
+                  <h3>Kipas Meja</h3>
+                  <p id="status-kipas-text" class="status-label">Mati</p>
+                </div>
+                <button id="toggle-kipas-btn" class="btn btn-primary btn-sm">Nyalakan</button>
+              </div>
+              <div class="mode-row">
+                <span class="caption">Mode:</span>
+                <button id="mode-kipas-btn" class="mode-chip">Manual</button>
+              </div>
+            </article>
+
+            <article class="card voice-card">
+              <h3>Perintah Suara / Teks</h3>
+              <form id="voice-form" class="voice-form">
+                <input
+                  id="voice-input"
+                  type="text"
+                  placeholder="Contoh: nyalakan lampu, cek suhu"
+                  aria-label="Perintah teks ke Kubo"
+                />
+                <button type="submit" class="btn btn-secondary btn-sm">Kirim</button>
+              </form>
+              <p id="voice-reply" class="caption"></p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- HALAMAN: TUGAS -->
+      <section id="page-tugas" class="page hidden">
+        <div class="page-header">
+          <h1 class="page-title">Daftar Tugas</h1>
+          <div class="header-actions">
+            <button id="recalc-priority-btn" class="btn btn-secondary">Hitung Ulang Prioritas</button>
+            <button id="open-task-modal-btn" class="btn btn-primary">Tambah tugas</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-chip active" data-filter="semua">Semua</button>
+          <button class="filter-chip" data-filter="belum">Belum selesai</button>
+          <button class="filter-chip" data-filter="selesai">Selesai</button>
+        </div>
+
+        <div id="task-list" class="task-list"></div>
+      </section>
+
+      <!-- HALAMAN: RIWAYAT -->
+      <section id="page-riwayat" class="page hidden">
+        <div class="page-header">
+          <h1 class="page-title">Riwayat Belajar &amp; Pengingat</h1>
+        </div>
+
+        <div class="riwayat-grid">
+          <article class="card">
+            <h2>Total Durasi Belajar per Hari</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Total Durasi</th>
+                  </tr>
+                </thead>
+                <tbody id="study-summary-body"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2>Riwayat Pengingat</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Jenis</th>
+                    <th>Jadwal</th>
+                    <th>Respons</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="reminder-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- HALAMAN: PENGATURAN -->
+      <section id="page-pengaturan" class="page hidden">
+        <div class="page-header">
+          <h1 class="page-title">Pengaturan Kamar</h1>
+        </div>
+
+        <article class="card settings-card">
+          <form id="settings-form" class="stack-form">
+            <div class="field">
+              <label for="set-jam-tidur">Jam tidur</label>
+              <input id="set-jam-tidur" type="time" required />
+            </div>
+            <div class="field">
+              <label for="set-batas-suhu">Batas suhu kipas otomatis (°C)</label>
+              <input id="set-batas-suhu" type="number" step="0.5" min="20" max="40" required />
+            </div>
+            <div class="field">
+              <label for="set-jeda-gerak">Jeda tanpa gerak sebelum lampu mati (menit)</label>
+              <input id="set-jeda-gerak" type="number" min="1" max="120" required />
+            </div>
+            <div class="form-footer">
+              <button type="submit" class="btn btn-primary">Simpan perubahan</button>
+              <span id="settings-feedback" class="caption"></span>
+            </div>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Tambah Tugas -->
+  <div id="task-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card card">
+      <div class="card-header">
+        <h2 id="modal-title">Tambah Tugas Baru</h2>
+        <button id="close-task-modal-btn" class="btn btn-secondary btn-sm" aria-label="Tutup">✕</button>
+      </div>
+      <form id="task-form" class="stack-form">
+        <div class="field">
+          <label for="task-judul">Judul tugas</label>
+          <input id="task-judul" type="text" placeholder="Contoh: Laporan Praktikum IoT" required />
+        </div>
+        <div class="field">
+          <label for="task-tenggat">Tenggat waktu</label>
+          <input id="task-tenggat" type="datetime-local" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="task-kesulitan">Kesulitan (1–5)</label>
+            <input id="task-kesulitan" type="number" min="1" max="5" value="3" required />
+          </div>
+          <div class="field">
+            <label for="task-durasi">Perkiraan durasi (menit)</label>
+            <input id="task-durasi" type="number" min="10" step="5" value="60" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="task-prioritas">Prioritas (kosongkan untuk prediksi otomatis)</label>
+          <select id="task-prioritas">
+            <option value="">Otomatis (Random Forest / Aturan)</option>
+            <option value="Tinggi">Tinggi</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Rendah">Rendah</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan tugas</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

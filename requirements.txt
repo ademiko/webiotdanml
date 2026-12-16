@@ -1,0 +1,9 @@
+flask>=3.0.0
+flask-cors>=4.0.0
+python-dotenv>=1.0.0
+supabase>=2.5.0
+scikit-learn>=1.5.0
+joblib>=1.4.0
+pytest>=8.0.0
+# Opsional untuk perintah suara Whisper (membutuhkan ffmpeg di sistem):
+# openai-whisper>=20231117
