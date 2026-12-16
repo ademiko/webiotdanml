@@ -1,4 +1,4 @@
-"""Layanan penentuan prioritas tugas: aturan manual dan Random Forest."""
+"""Layanan penentuan prioritas tugas: aturan manual dan Random Forest (.joblib dari Colab/lokal)."""
 
 from __future__ import annotations
 
@@ -39,26 +39,55 @@ def rule_based_priority(
 
 
 class PriorityPredictor:
-    """Prediktor prioritas tugas menggunakan Random Forest dengan fallback aturan manual."""
+    """Prediktor prioritas tugas menggunakan model .joblib (Colab/lokal) dengan fallback aturan manual."""
 
     def __init__(self, model_path: str) -> None:
         self.model_path = Path(model_path)
         self._model: Any = None
+        self._label_encoder: Any = None
         self._load_model()
 
     def _load_model(self) -> None:
         if not self.model_path.exists():
+            self._model = None
+            self._label_encoder = None
             return
         try:
             import joblib
 
-            self._model = joblib.load(self.model_path)
+            loaded = joblib.load(self.model_path)
+            if isinstance(loaded, dict):
+                self._model = loaded.get("model") or loaded.get("classifier")
+                self._label_encoder = loaded.get("label_encoder")
+            else:
+                self._model = loaded
+                self._label_encoder = None
         except Exception:
             self._model = None
+            self._label_encoder = None
+
+    def reload(self) -> bool:
+        """Memuat ulang file .joblib dari disk (berguna setelah mengganti file dari Colab)."""
+        self._load_model()
+        return self.has_ml_model
 
     @property
     def has_ml_model(self) -> bool:
         return self._model is not None
+
+    def _prepare_features(
+        self, hours_left: float, kesulitan: int, durasi_menit: int
+    ) -> Any:
+        values = [[float(hours_left), int(kesulitan), int(durasi_menit)]]
+        feature_names = getattr(self._model, "feature_names_in_", None)
+        if feature_names is not None:
+            try:
+                import pandas as pd
+
+                return pd.DataFrame(values, columns=list(feature_names))
+            except Exception:
+                pass
+        return values
 
     def predict(
         self, tenggat: str, kesulitan: int, durasi_menit: int
@@ -67,8 +96,11 @@ class PriorityPredictor:
         hours_left = compute_hours_until_deadline(tenggat)
         if self._model is not None:
             try:
-                features = [[hours_left, int(kesulitan), int(durasi_menit)]]
-                label = str(self._model.predict(features)[0])
+                features = self._prepare_features(hours_left, kesulitan, durasi_menit)
+                raw_pred = self._model.predict(features)[0]
+                if self._label_encoder is not None:
+                    raw_pred = self._label_encoder.inverse_transform([raw_pred])[0]
+                label = str(raw_pred)
                 if label in {"Tinggi", "Sedang", "Rendah"}:
                     return {"prioritas": label, "metode": "random_forest"}
             except Exception:

@@ -138,3 +138,36 @@ def test_pengaturan_and_voice_intent(client):
     data = voice.get_json()
     assert data["intent"] == "nyalakan_lampu"
     assert data["data"]["status"] is True
+
+
+def test_ml_joblib_prediction_and_reload():
+    from pathlib import Path
+
+    model_file = Path("ml/priority_rf.joblib")
+    assert model_file.exists()
+
+    repo = SQLiteRepository(":memory:")
+    cfg = Config(sqlite_path=":memory:", priority_model_path=str(model_file))
+    app = create_app(config=cfg, repo=repo)
+    app.config["TESTING"] = True
+
+    with app.test_client() as test_client:
+        health = test_client.get("/api/health").get_json()
+        assert health["ml_model_loaded"] is True
+
+        reload_res = test_client.post("/api/ml/reload")
+        assert reload_res.status_code == 200
+        assert reload_res.get_json()["ml_model_loaded"] is True
+
+        soon = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
+        res = test_client.post(
+            "/api/tugas",
+            json={
+                "judul": "Tugas Colab ML",
+                "tenggat": soon,
+                "kesulitan": 4,
+                "durasi_menit": 90,
+            },
+        )
+        assert res.status_code == 201
+        assert res.get_json()["metode_prioritas"] == "random_forest"

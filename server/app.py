@@ -73,6 +73,11 @@ def create_app(
             }
         )
 
+    @app.post("/api/ml/reload")
+    def reload_ml_model():
+        loaded = predictor.reload()
+        return jsonify({"ml_model_loaded": loaded, "path": str(predictor.model_path)})
+
     @app.get("/api/robot/status")
     def robot_status():
         status_data = compute_robot_status(
