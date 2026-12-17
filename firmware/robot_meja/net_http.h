@@ -9,6 +9,7 @@
 namespace NetHTTP {
 
 inline void connectWiFiNonBlocking() {
+  if (!USE_SERVER) return;
   if (WiFi.status() == WL_CONNECTED) return;
 
   static unsigned long lastAttemptMs = 0;
@@ -18,11 +19,30 @@ inline void connectWiFiNonBlocking() {
 
   Serial.printf("[net] Menghubungkan ke WiFi %s...\n", WIFI_SSID);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  if (strlen(WIFI_PASSWORD) == 0) {
+    WiFi.begin(WIFI_SSID, "", 6);
+  } else {
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  }
+}
+
+inline int request(const char* method, const String& path, const String& body, String* responseOut) {
+  if (!USE_SERVER || WiFi.status() != WL_CONNECTED) return -1;
+
+  HTTPClient http;
+  http.setTimeout(1500);
+  http.begin(String(SERVER_BASE_URL) + path);
+  http.addHeader("Content-Type", "application/json");
+  int code = http.sendRequest(method, body);
+  if (responseOut && code == 200) {
+    *responseOut = http.getString();
+  }
+  http.end();
+  return code;
 }
 
 inline bool postSensor(float suhu, float kelembapan, float cahaya, bool gerak) {
-  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!USE_SERVER || WiFi.status() != WL_CONNECTED) return false;
 
   JsonDocument doc;
   doc["suhu"] = round(suhu * 10.0) / 10.0;
@@ -33,31 +53,19 @@ inline bool postSensor(float suhu, float kelembapan, float cahaya, bool gerak) {
   String body;
   serializeJson(doc, body);
 
-  HTTPClient http;
-  http.begin(String(SERVER_BASE_URL) + "/api/sensor");
-  http.addHeader("Content-Type", "application/json");
-  int code = http.POST(body);
-  http.end();
-
+  int code = request("POST", "/api/sensor", body, nullptr);
   Serial.printf("[net] POST /api/sensor -> %d\n", code);
   return code == 200 || code == 201;
 }
 
 inline bool fetchActuators(bool& lampuOn, bool& kipasOn) {
-  if (WiFi.status() != WL_CONNECTED) return false;
-
-  HTTPClient http;
-  http.begin(String(SERVER_BASE_URL) + "/api/aktuator");
-  int code = http.GET();
-  if (code != 200) {
-    http.end();
+  String payload;
+  if (request("GET", "/api/aktuator", "", &payload) != 200) {
     return false;
   }
 
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getString());
-  http.end();
-  if (err) return false;
+  if (deserializeJson(doc, payload)) return false;
 
   JsonArray items = doc["items"].as<JsonArray>();
   for (JsonObject item : items) {
@@ -69,35 +77,22 @@ inline bool fetchActuators(bool& lampuOn, bool& kipasOn) {
   return true;
 }
 
-inline bool fetchRobotFace(String& eyesOut, String& textOut) {
-  if (WiFi.status() != WL_CONNECTED) return false;
-
-  HTTPClient http;
-  http.begin(String(SERVER_BASE_URL) + "/api/robot/status");
-  int code = http.GET();
-  if (code != 200) {
-    http.end();
+inline bool fetchRobotStatus(String& kondisiOut, String& textOut) {
+  String payload;
+  if (request("GET", "/api/robot/status", "", &payload) != 200) {
     return false;
   }
 
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getString());
-  http.end();
-  if (err) return false;
+  if (deserializeJson(doc, payload)) return false;
 
-  const char* mata = doc["ekspresi"]["mata"];
-  const char* teks = doc["ekspresi"]["teks"];
-  if (mata) eyesOut = String(mata);
-  if (teks) textOut = String(teks);
+  kondisiOut = String(doc["ekspresi"]["kondisi"] | "Normal");
+  textOut = String(doc["ekspresi"]["teks"] | "Siap menemani");
   return true;
 }
 
 inline void toggleLamp() {
-  if (WiFi.status() != WL_CONNECTED) return;
-  HTTPClient http;
-  http.begin(String(SERVER_BASE_URL) + "/api/aktuator/lampu/toggle");
-  http.POST("");
-  http.end();
+  request("POST", "/api/aktuator/lampu/toggle", "", nullptr);
 }
 
 }  // namespace NetHTTP

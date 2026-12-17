@@ -1,39 +1,46 @@
 // =====================================================================
-//  Robot Asisten Meja (Kubo) - Firmware Arduino IDE (ESP32 / ESP32-S3)
-//  Disesuaikan dari struktur robot_meja.ino agar langsung terhubung ke
-//  backend Flask (HTTP REST) tanpa memerlukan broker MQTT.
-//
-//  Aturan emas: JANGAN pakai delay() panjang di loop().
+//  Robot Asisten Meja (Kubo) - ESP32 DevKitC V4 (Wokwi & Hardware)
+//  Mendukung mode online (Flask HTTP REST) dan fallback otomasi lokal.
 // =====================================================================
 
 #include <Wire.h>
 #include <DHT.h>
-#include <BH1750.h>
 #include <RTClib.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <math.h>
 
 #include "config.h"
 #include "net_http.h"
 
 DHT dht(PIN_DHT, DHT_TYPE);
-BH1750 lightMeter;
-RTC_DS3231 rtc;
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+RTC_DS1307 rtc;
+Adafruit_SSD1306 oled(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
-bool hasBH1750 = false;
-bool hasRTC = false;
-bool hasOLED = false;
+float suhu = 0.0f;
+float lembap = 0.0f;
+float lux = 0.0f;
 
-bool stateLampu = false;
-bool stateKipas = false;
-String currentEyes = "■ ■";
-String currentText = "Booting...";
+bool lampu = false;
+bool kipas = false;
+bool lampuManual = false;
+bool serverOk = false;
+bool adaRtc = false;
+bool adaOled = false;
+bool pernahGerak = false;
 
-unsigned long lastSensorMs = 0;
-unsigned long lastActuatorMs = 0;
-unsigned long lastButtonMs = 0;
-bool lastButtonState = HIGH;
+String kondisi = "Normal";
+String teks = "Siap menemani";
+unsigned long gerakTerakhir = 0;
+unsigned long tundaSampai = 0;
+
+bool tekan(int pin, bool& sebelum, unsigned long& waktu) {
+  bool s = digitalRead(pin);
+  bool hasil = (s == LOW && sebelum == HIGH && (millis() - waktu) > 250UL);
+  if (hasil) waktu = millis();
+  sebelum = s;
+  return hasil;
+}
 
 void setRelay(int pin, bool on) {
   if (RELAY_ACTIVE_LOW) {
@@ -43,109 +50,188 @@ void setRelay(int pin, bool on) {
   }
 }
 
-void drawOledFace(const String& eyes, const String& subtitle) {
-  if (!hasOLED) return;
-  display.clearDisplay();
-  display.drawRoundRect(8, 4, 112, 42, 6, SSD1306_WHITE);
-
-  display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
-  int16_t x1, y1;
-  uint16_t w, h;
-  display.getTextBounds(eyes, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((SCREEN_WIDTH - w) / 2, 18);
-  display.println(eyes);
-
-  display.setTextSize(1);
-  display.setCursor(4, 52);
-  display.println(subtitle.substring(0, 21));
-  display.display();
+void terapkanRelay() {
+  setRelay(PIN_RELAY_LAMPU, lampu);
+  setRelay(PIN_RELAY_KIPAS, kipas);
 }
 
-void updateButton() {
-  bool reading = digitalRead(PIN_BUTTON);
-  if (reading == LOW && lastButtonState == HIGH && (millis() - lastButtonMs) > 250) {
-    lastButtonMs = millis();
-    Serial.println("[btn] Tombol ditekan -> toggle lampu");
-    stateLampu = !stateLampu;
-    setRelay(PIN_RELAY_LAMPU, stateLampu);
-    NetHTTP::toggleLamp();
-  }
-  lastButtonState = reading;
+float bacaLux() {
+  float v = analogRead(PIN_LDR) / 4095.0f * 3.3f;
+  if (v <= 0.01f || v >= 3.29f) return 0.0f;
+  float r = 2000.0f * v / (1.0f - v / 3.3f);
+  return powf(50e3f * powf(10.0f, 0.7f) / r, 1.0f / 0.7f);
 }
 
-void updateSensorsAndTelemetry() {
-  unsigned long now = millis();
-  if (lastSensorMs != 0 && (now - lastSensorMs) < SENSOR_INTERVAL_MS) return;
-  lastSensorMs = now;
-
-  float suhu = dht.readTemperature();
-  float kelembapan = dht.readHumidity();
-  if (isnan(suhu) || isnan(kelembapan)) {
-    Serial.println("[sensor] Gagal membaca DHT22");
+void sinkronServer() {
+  bool okActuator = NetHTTP::fetchActuators(lampu, kipas);
+  if (!okActuator) {
+    serverOk = false;
     return;
   }
-
-  float cahaya = hasBH1750 ? lightMeter.readLightLevel() : 0.0;
-  if (cahaya < 0) cahaya = 0.0;
-  bool gerak = digitalRead(PIN_PIR) == HIGH;
-
-  NetHTTP::postSensor(suhu, kelembapan, cahaya, gerak);
+  serverOk = true;
+  NetHTTP::fetchRobotStatus(kondisi, teks);
 }
 
-void updateActuatorsAndUI() {
-  unsigned long now = millis();
-  if (lastActuatorMs != 0 && (now - lastActuatorMs) < ACTUATOR_INTERVAL_MS) return;
-  lastActuatorMs = now;
-
-  if (NetHTTP::fetchActuators(stateLampu, stateKipas)) {
-    setRelay(PIN_RELAY_LAMPU, stateLampu);
-    setRelay(PIN_RELAY_KIPAS, stateKipas);
+void otomasiLokal() {
+  if (suhu >= BATAS_SUHU_C) {
+    kipas = true;
+  } else if (suhu < BATAS_SUHU_C - 1.0f) {
+    kipas = false;
   }
 
-  if (NetHTTP::fetchRobotFace(currentEyes, currentText)) {
-    drawOledFace(currentEyes, currentText);
+  if (!lampuManual) {
+    lampu = pernahGerak && (millis() - gerakTerakhir < JEDA_GERAK_MS);
   }
+
+  bool waktuTidur = false;
+  if (adaRtc) {
+    DateTime n = rtc.now();
+    int m = n.hour() * 60 + n.minute();
+    waktuTidur = (m >= JAM_TIDUR * 60 + MENIT_TIDUR) || (m < 5 * 60);
+  }
+
+  if (suhu >= BATAS_SUHU_C) {
+    kondisi = "Kepanasan";
+    teks = "Kamar terlalu panas";
+  } else if (waktuTidur) {
+    kondisi = "Mengantuk";
+    teks = "Sudah waktunya tidur";
+  } else {
+    kondisi = "Normal";
+    teks = "Siap menemani";
+  }
+}
+
+void gambarMata(int x) {
+  if (kondisi == "Mengantuk") {
+    oled.fillRect(x - 11, 24, 22, 4, SSD1306_WHITE);
+  } else if (kondisi == "Senang") {
+    oled.drawLine(x - 10, 28, x, 16, SSD1306_WHITE);
+    oled.drawLine(x, 16, x + 10, 28, SSD1306_WHITE);
+  } else if (kondisi == "Khawatir") {
+    oled.drawCircle(x, 24, 9, SSD1306_WHITE);
+  } else if (kondisi == "Kepanasan") {
+    int d = (x < 64) ? 9 : -9;
+    oled.drawLine(x - d, 16, x + d, 24, SSD1306_WHITE);
+    oled.drawLine(x + d, 24, x - d, 32, SSD1306_WHITE);
+  } else {
+    oled.fillRect(x - 8, 16, 16, 16, SSD1306_WHITE);
+  }
+}
+
+void gambarOled() {
+  if (!adaOled) return;
+  oled.clearDisplay();
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
+
+  oled.setCursor(0, 0);
+  oled.printf("%.1fC %.0f%% %.0flx", suhu, lembap, lux);
+
+  gambarMata(38);
+  gambarMata(90);
+
+  oled.setCursor(0, 42);
+  oled.print(teks.substring(0, 21));
+
+  oled.setCursor(0, 54);
+  if (adaRtc) {
+    DateTime n = rtc.now();
+    oled.printf("%02d:%02d ", n.hour(), n.minute());
+  }
+  oled.print(serverOk ? "online" : "lokal");
+  oled.display();
 }
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_STATUS_LED, OUTPUT);
 
-  // Pertama: pastikan relay OFF
   pinMode(PIN_RELAY_LAMPU, OUTPUT);
   pinMode(PIN_RELAY_KIPAS, OUTPUT);
-  setRelay(PIN_RELAY_LAMPU, false);
-  setRelay(PIN_RELAY_KIPAS, false);
+  terapkanRelay();
 
   pinMode(PIN_PIR, INPUT);
-  pinMode(PIN_BUTTON, INPUT_PULLUP);
+  pinMode(PIN_BTN_LAMPU, INPUT_PULLUP);
+  pinMode(PIN_BTN_TUNDA, INPUT_PULLUP);
+  pinMode(PIN_BUZZER, OUTPUT);
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setClock(400000);
-
-  hasOLED = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
-  if (hasOLED) {
-    drawOledFace("■ ■", "Booting...");
-  }
-
-  hasRTC = rtc.begin();
-  hasBH1750 = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
+  adaOled = oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+  adaRtc = rtc.begin();
   dht.begin();
 
   NetHTTP::connectWiFiNonBlocking();
-
-  Serial.printf("[boot] RTC: %s | BH1750: %s | OLED: %s\n",
-                hasRTC ? "ok" : "TIDAK TERDETEKSI",
-                hasBH1750 ? "ok" : "TIDAK TERDETEKSI",
-                hasOLED ? "ok" : "TIDAK TERDETEKSI");
-  digitalWrite(PIN_STATUS_LED, HIGH);
+  Serial.printf("[boot] OLED:%d RTC:%d USE_SERVER:%d\n", adaOled, adaRtc, USE_SERVER);
+  gambarOled();
 }
 
 void loop() {
+  static bool b1 = HIGH, b2 = HIGH;
+  static unsigned long t1 = 0, t2 = 0;
+  static unsigned long tSensor = 0, tUi = 0, tBunyi = 0, tSinkron = 0;
+  unsigned long now = millis();
+
   NetHTTP::connectWiFiNonBlocking();
-  updateButton();
-  updateSensorsAndTelemetry();
-  updateActuatorsAndUI();
-  delay(2);  // beri napas ke FreeRTOS
+
+  if (digitalRead(PIN_PIR) == HIGH) {
+    gerakTerakhir = now;
+    pernahGerak = true;
+  }
+
+  if (tekan(PIN_BTN_LAMPU, b1, t1)) {
+    lampu = !lampu;
+    lampuManual = true;
+    terapkanRelay();
+    NetHTTP::toggleLamp();
+  }
+
+  if (tekan(PIN_BTN_TUNDA, b2, t2)) {
+    tundaSampai = now + TUNDA_PENGINGAT_MS;
+    noTone(PIN_BUZZER);
+    Serial.println("[btn] Pengingat ditunda");
+  }
+
+  if (tSensor == 0 || (now - tSensor) >= SENSOR_INTERVAL_MS) {
+    tSensor = now;
+    float s = dht.readTemperature();
+    float h = dht.readHumidity();
+    if (!isnan(s) && !isnan(h)) {
+      suhu = s;
+      lembap = h;
+      lux = bacaLux();
+      bool gerak = (digitalRead(PIN_PIR) == HIGH);
+      bool ok = NetHTTP::postSensor(suhu, lembap, lux, gerak);
+      Serial.printf("[sensor] suhu=%.1f lembap=%.0f lux=%.0f server=%d\n",
+                    suhu, lembap, lux, ok);
+    }
+  }
+
+  if ((now - tUi) >= UI_INTERVAL_MS) {
+    tUi = now;
+    float s = dht.readTemperature();
+    if (!isnan(s)) suhu = s;
+    lux = bacaLux();
+
+    if (!USE_SERVER) {
+      serverOk = false;
+    } else if (tSinkron == 0 || (now - tSinkron) >= ACTUATOR_INTERVAL_MS) {
+      tSinkron = now;
+      sinkronServer();
+    }
+
+    if (!serverOk) {
+      otomasiLokal();
+    }
+
+    terapkanRelay();
+    gambarOled();
+
+    bool perluBunyi = (kondisi == "Mengantuk" || kondisi == "Khawatir" || kondisi == "Kepanasan");
+    if (perluBunyi && now >= tundaSampai && (now - tBunyi) >= BUZZER_INTERVAL_MS) {
+      tBunyi = now;
+      tone(PIN_BUZZER, 1800, 250);
+    }
+  }
+
+  delay(10);
 }

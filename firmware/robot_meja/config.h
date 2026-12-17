@@ -2,40 +2,56 @@
 #define KUBO_CONFIG_H
 
 // ==========================================
-// 1. Konfigurasi WiFi & Server Flask Kubo
+// 1. Konfigurasi Mode, WiFi & Server Flask
 // ==========================================
-#define WIFI_SSID       "NAMA_WIFI_ANDA"
-#define WIFI_PASSWORD   "PASSWORD_WIFI_ANDA"
+// true  = hubungkan ke backend Flask (otomatis fallback lokal jika server mati)
+// false = simulasi lokal mandiri tanpa WiFi/server
+#define USE_SERVER      true
 
-// Alamat IP laptop/PC yang menjalankan server Flask (python -m server.app)
-// Contoh: "http://192.168.1.10:5000"
-#define SERVER_BASE_URL "http://192.168.1.10:5000"
+// Untuk simulasi Wokwi gunakan "Wokwi-GUEST" dan password ""
+// Untuk hardware ESP32 fisik, ganti dengan WiFi lokal Anda
+#define WIFI_SSID       "SENTANA"
+#define WIFI_PASSWORD   "Anjani anak sholehah"
 
-// ==========================================
-// 2. Pemetaan Pin ESP32 / ESP32-S3
-// ==========================================
-#define PIN_STATUS_LED  2     // LED indikator bawaan board
-#define PIN_DHT         4     // Sensor suhu & kelembapan DHT22
-#define DHT_TYPE        DHT22
-
-#define PIN_PIR         5     // Sensor gerak PIR
-#define PIN_BUTTON      6     // Tombol fisik (aktif LOW dengan INPUT_PULLUP)
-
-#define PIN_I2C_SDA     8     // I2C untuk BH1750, OLED SSD1306, dan RTC DS3231
-#define PIN_I2C_SCL     9
-
-#define PIN_RELAY_LAMPU 10    // Relay channel 1: Lampu meja 5V/12V
-#define PIN_RELAY_KIPAS 11    // Relay channel 2: Kipas meja 5V/12V
-
-// Modul relay umumnya aktif LOW (LOW = menyala, HIGH = mati).
-// Ubah ke false jika modul relay Anda aktif HIGH.
-#define RELAY_ACTIVE_LOW true
+// Untuk Wokwi + Flask di laptop yang sama: "http://host.wokwi.internal:5000"
+// Untuk hardware ESP32 fisik: ganti dengan IP laptop, misal "http://192.168.1.10:5000"
+#define SERVER_BASE_URL "http://192.168.100.88:5050"
 
 // ==========================================
-// 3. Interval Non-Blocking (tanpa delay panjang)
+// 2. Pemetaan Pin ESP32 DevKitC V4 (sesuai diagram.json)
 // ==========================================
-#define SENSOR_INTERVAL_MS   60000UL  // Kirim data sensor setiap 1 menit
-#define ACTUATOR_INTERVAL_MS 3000UL   // Cek perintah relay & OLED setiap 3 detik
+#define PIN_LDR          34    // Sensor cahaya LDR (AO)
+#define PIN_DHT          4     // Sensor suhu & kelembapan DHT22
+#define DHT_TYPE         DHT22
+
+#define PIN_PIR          27    // Sensor gerak PIR
+#define PIN_BTN_LAMPU    32    // Tombol fisik 1: toggle lampu (INPUT_PULLUP)
+#define PIN_BTN_TUNDA    33    // Tombol fisik 2: tunda pengingat/buzzer (INPUT_PULLUP)
+
+#define PIN_I2C_SDA      21    // I2C SDA untuk OLED SSD1306 & RTC DS1307
+#define PIN_I2C_SCL      22    // I2C SCL untuk OLED SSD1306 & RTC DS1307
+
+#define PIN_RELAY_LAMPU  25    // Relay 1: Lampu meja
+#define PIN_RELAY_KIPAS  26    // Relay 2: Kipas meja
+#define PIN_BUZZER       13    // Buzzer pengingat
+
+// Modul relay Wokwi aktif HIGH (false).
+// Ubah ke true jika modul relay fisik Anda aktif LOW.
+#define RELAY_ACTIVE_LOW false
+
+// ==========================================
+// 3. Parameter Otomasi Lokal & Interval
+// ==========================================
+#define BATAS_SUHU_C       30.0f
+#define JAM_TIDUR          22
+#define MENIT_TIDUR        30
+
+#define SENSOR_INTERVAL_MS   10000UL  // Kirim data sensor setiap 10 detik (demo)
+#define ACTUATOR_INTERVAL_MS 3000UL   // Sinkron aktuator & status setiap 3 detik
+#define UI_INTERVAL_MS       1000UL   // Refresh OLED & otomasi setiap 1 detik
+#define JEDA_GERAK_MS        15000UL  // Lampu mati otomatis setelah 15 detik tanpa gerak
+#define TUNDA_PENGINGAT_MS   30000UL  // Snooze buzzer selama 30 detik
+#define BUZZER_INTERVAL_MS   5000UL   // Bunyi pengingat setiap 5 detik
 
 // ==========================================
 // 4. Konfigurasi OLED SSD1306 (128x64 I2C)

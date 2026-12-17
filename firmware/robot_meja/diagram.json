@@ -1,0 +1,451 @@
+{
+  "version": 1,
+  "author": "Kelompok 2",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": -150,
+      "left": -10,
+      "attrs": {
+        "i2cAddress": "0x3c"
+      }
+    },
+    {
+      "type": "wokwi-ds1307",
+      "id": "rtc",
+      "top": -160,
+      "left": 170,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -20,
+      "left": -180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": 120,
+      "left": -200,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "top": 260,
+      "left": -240,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 330,
+      "left": -10,
+      "attrs": {
+        "color": "green",
+        "label": "Lampu",
+        "key": "1"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn2",
+      "top": 330,
+      "left": 90,
+      "attrs": {
+        "color": "yellow",
+        "label": "Tunda",
+        "key": "2"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buz",
+      "top": 300,
+      "left": 200,
+      "attrs": {
+        "volume": "0.2"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "r1",
+      "top": 0,
+      "left": 200,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "r2",
+      "top": 130,
+      "left": 200,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -10,
+      "left": 420,
+      "attrs": {
+        "color": "yellow",
+        "label": "Lampu"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 130,
+      "left": 420,
+      "attrs": {
+        "color": "blue",
+        "label": "Kipas"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "res1",
+      "top": 60,
+      "left": 380,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "res2",
+      "top": 200,
+      "left": 380,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "chip-inmp441",
+      "id": "mic",
+      "top": 250,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "type": "chip-max98357a",
+      "id": "amp",
+      "top": 250,
+      "left": 360,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "oled:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldr:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "rtc:5V",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "r1:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "r2:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "r1:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "r2:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "oled:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "rtc:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dht:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "ldr:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "btn1:2.l",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "btn2:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "buz:1",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "r1:GND",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "r2:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "led1:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "led2:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr:AO",
+      "esp:34",
+      "purple",
+      []
+    ],
+    [
+      "dht:SDA",
+      "esp:4",
+      "green",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:27",
+      "orange",
+      []
+    ],
+    [
+      "btn1:1.l",
+      "esp:32",
+      "green",
+      []
+    ],
+    [
+      "btn2:1.l",
+      "esp:33",
+      "yellow",
+      []
+    ],
+    [
+      "oled:SDA",
+      "esp:21",
+      "blue",
+      []
+    ],
+    [
+      "rtc:SDA",
+      "esp:21",
+      "blue",
+      []
+    ],
+    [
+      "oled:SCL",
+      "esp:22",
+      "white",
+      []
+    ],
+    [
+      "rtc:SCL",
+      "esp:22",
+      "white",
+      []
+    ],
+    [
+      "r1:IN",
+      "esp:25",
+      "orange",
+      []
+    ],
+    [
+      "r2:IN",
+      "esp:26",
+      "cyan",
+      []
+    ],
+    [
+      "buz:2",
+      "esp:13",
+      "magenta",
+      []
+    ],
+    [
+      "r1:NO",
+      "res1:1",
+      "yellow",
+      []
+    ],
+    [
+      "res1:2",
+      "led1:A",
+      "yellow",
+      []
+    ],
+    [
+      "r2:NO",
+      "res2:1",
+      "blue",
+      []
+    ],
+    [
+      "res2:2",
+      "led2:A",
+      "blue",
+      []
+    ],
+    [
+      "mic:VDD",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "mic:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "mic:LR",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "mic:SCK",
+      "esp:14",
+      "white",
+      []
+    ],
+    [
+      "mic:WS",
+      "esp:16",
+      "green",
+      []
+    ],
+    [
+      "mic:SD",
+      "esp:35",
+      "purple",
+      []
+    ],
+    [
+      "amp:VIN",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "amp:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "amp:BCLK",
+      "esp:18",
+      "orange",
+      []
+    ],
+    [
+      "amp:LRC",
+      "esp:19",
+      "cyan",
+      []
+    ],
+    [
+      "amp:DIN",
+      "esp:23",
+      "magenta",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
