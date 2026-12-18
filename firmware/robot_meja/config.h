@@ -35,6 +35,18 @@
 #define PIN_RELAY_KIPAS  26    // Relay 2: Kipas meja
 #define PIN_BUZZER       13    // Buzzer pengingat
 
+// Pin Audio I2S (sesuai diagram.json)
+#define PIN_I2S_MIC_SCK  14    // INMP441 SCK / BCLK
+#define PIN_I2S_MIC_WS   16    // INMP441 WS / LRCK
+#define PIN_I2S_MIC_SD   35    // INMP441 SD (DOUT)
+
+#define PIN_I2S_AMP_BCLK 18    // MAX98357A BCLK
+#define PIN_I2S_AMP_LRC  19    // MAX98357A LRC
+#define PIN_I2S_AMP_DIN  23    // MAX98357A DIN
+
+#define VOICE_SAMPLE_RATE 16000
+#define VOICE_RECORD_SEC  3    // Durasi rekam perintah suara (detik)
+
 // Modul relay fisik umumnya aktif LOW (true).
 // Ubah ke false jika memakai simulasi Wokwi atau modul relay aktif HIGH.
 #define RELAY_ACTIVE_LOW true

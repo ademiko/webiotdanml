@@ -12,6 +12,7 @@
 
 #include "config.h"
 #include "net_http.h"
+#include "audio_i2s.h"
 
 DHT dht(PIN_DHT, DHT_TYPE);
 RTC_DS1307 rtc;
@@ -161,6 +162,8 @@ void setup() {
   dht.begin();
 
   NetHTTP::connectWiFiNonBlocking();
+  AudioI2S::init();
+  AudioI2S::playTone(784, 120);
   Serial.printf("[boot] OLED:%d RTC:%d USE_SERVER:%d\n", adaOled, adaRtc, USE_SERVER);
   gambarOled();
 }
@@ -185,10 +188,36 @@ void loop() {
     NetHTTP::toggleLamp();
   }
 
+  bool perluBunyiSekarang = (kondisi == "Mengantuk" || kondisi == "Khawatir" || kondisi == "Kepanasan");
   if (tekan(PIN_BTN_TUNDA, b2, t2)) {
-    tundaSampai = now + TUNDA_PENGINGAT_MS;
-    noTone(PIN_BUZZER);
-    Serial.println("[btn] Pengingat ditunda");
+    if (perluBunyiSekarang && now >= tundaSampai) {
+      tundaSampai = now + TUNDA_PENGINGAT_MS;
+      noTone(PIN_BUZZER);
+      Serial.println("[btn] Pengingat ditunda");
+    } else {
+      teks = "Mendengarkan...";
+      gambarOled();
+      AudioI2S::playTone(1000, 100);
+
+      size_t wavLen = 0;
+      uint8_t* wav = AudioI2S::recordWav(wavLen);
+      if (wav) {
+        teks = "Memproses suara...";
+        gambarOled();
+        String balasan;
+        bool ok = NetHTTP::postVoiceWav(wav, wavLen, balasan);
+        free(wav);
+
+        teks = ok ? balasan : "Gagal kirim suara";
+        AudioI2S::playChime(ok);
+        if (ok) sinkronServer();
+      } else {
+        teks = "Mic tidak siap";
+        AudioI2S::playChime(false);
+      }
+      terapkanRelay();
+      gambarOled();
+    }
   }
 
   if (tSensor == 0 || (now - tSensor) >= SENSOR_INTERVAL_MS) {
@@ -230,6 +259,7 @@ void loop() {
     if (perluBunyi && now >= tundaSampai && (now - tBunyi) >= BUZZER_INTERVAL_MS) {
       tBunyi = now;
       tone(PIN_BUZZER, 1800, 250);
+      AudioI2S::playTone(1200, 180);
     }
   }
 

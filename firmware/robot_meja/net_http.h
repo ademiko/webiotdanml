@@ -95,6 +95,48 @@ inline void toggleLamp() {
   request("POST", "/api/aktuator/lampu/toggle", "", nullptr);
 }
 
+inline bool postVoiceWav(const uint8_t* wavData, size_t wavLen, String& replyOut) {
+  if (!USE_SERVER || WiFi.status() != WL_CONNECTED || !wavData || wavLen == 0) {
+    return false;
+  }
+
+  const String boundary = "----KuboBoundary7e8f9a";
+  const String head =
+      "--" + boundary + "\r\n"
+      "Content-Disposition: form-data; name=\"audio\"; filename=\"voice.wav\"\r\n"
+      "Content-Type: audio/wav\r\n\r\n";
+  const String tail = "\r\n--" + boundary + "--\r\n";
+
+  const size_t totalLen = head.length() + wavLen + tail.length();
+  uint8_t* body = (uint8_t*)malloc(totalLen);
+  if (!body) return false;
+
+  memcpy(body, head.c_str(), head.length());
+  memcpy(body + head.length(), wavData, wavLen);
+  memcpy(body + head.length() + wavLen, tail.c_str(), tail.length());
+
+  HTTPClient http;
+  http.setTimeout(15000);
+  http.begin(String(SERVER_BASE_URL) + "/api/voice/command");
+  http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+  int code = http.POST(body, totalLen);
+  free(body);
+
+  String payload;
+  if (code == 200) {
+    payload = http.getString();
+  }
+  http.end();
+
+  Serial.printf("[net] POST /api/voice/command -> %d\n", code);
+  if (code != 200) return false;
+
+  JsonDocument doc;
+  if (deserializeJson(doc, payload)) return false;
+  replyOut = String(doc["balasan"] | "Perintah diproses");
+  return true;
+}
+
 }  // namespace NetHTTP
 
 #endif

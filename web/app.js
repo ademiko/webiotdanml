@@ -296,19 +296,107 @@ function initDashboardActions() {
       refreshDashboard();
     });
 
+  const voiceInput = document.getElementById("voice-input");
+  const voiceReply = document.getElementById("voice-reply");
+  const micBtn = document.getElementById("voice-mic-btn");
+
+  function speakReply(text) {
+    if (!("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "id-ID";
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function sendVoiceText(teks) {
+    const clean = teks.trim();
+    if (!clean) return;
+    try {
+      const res = await apiFetch("/voice/intent", {
+        method: "POST",
+        body: JSON.stringify({ teks: clean }),
+      });
+      voiceReply.textContent = `"${clean}" → ${res.balasan}`;
+      speakReply(res.balasan);
+      voiceInput.value = "";
+      refreshDashboard();
+    } catch (err) {
+      voiceReply.textContent = err.message || "Gagal memproses perintah suara.";
+    }
+  }
+
   document.getElementById("voice-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = document.getElementById("voice-input");
-    const teks = input.value.trim();
-    if (!teks) return;
-    const res = await apiFetch("/voice/intent", {
-      method: "POST",
-      body: JSON.stringify({ teks }),
-    });
-    document.getElementById("voice-reply").textContent = res.balasan;
-    input.value = "";
-    refreshDashboard();
+    await sendVoiceText(voiceInput.value);
   });
+
+  if (micBtn) {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      micBtn.addEventListener("click", () => {
+        voiceReply.textContent =
+          "Browser belum mendukung pengenalan suara. Gunakan Chrome/Edge di http://localhost:5050 atau ketik perintahnya.";
+      });
+    } else {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "id-ID";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      let isListening = false;
+
+      const setListeningState = (active) => {
+        isListening = active;
+        micBtn.classList.toggle("listening", active);
+        micBtn.textContent = active ? "⏹️ Stop" : "🎤 Bicara";
+      };
+
+      micBtn.addEventListener("click", () => {
+        if (isListening) {
+          recognition.stop();
+          return;
+        }
+        try {
+          recognition.start();
+        } catch (err) {
+          voiceReply.textContent = "Mikrofon sedang digunakan, coba lagi sebentar.";
+        }
+      });
+
+      recognition.onstart = () => {
+        setListeningState(true);
+        voiceReply.textContent = "Mendengarkan... silakan ucapkan perintah.";
+      };
+
+      recognition.onresult = async (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        if (!transcript) {
+          voiceReply.textContent = "Suara tidak terdengar jelas, coba ulangi.";
+          return;
+        }
+        voiceInput.value = transcript;
+        await sendVoiceText(transcript);
+      };
+
+      recognition.onerror = (event) => {
+        const messages = {
+          "not-allowed":
+            "Izin mikrofon ditolak. Aktifkan izin mikrofon di browser lalu coba lagi.",
+          "no-speech": "Tidak ada suara terdeteksi. Coba bicara lebih dekat ke mikrofon.",
+          "audio-capture": "Mikrofon tidak ditemukan di perangkat ini.",
+          network: "Koneksi layanan pengenalan suara bermasalah.",
+        };
+        voiceReply.textContent =
+          messages[event.error] || `Gagal mengenali suara (${event.error}).`;
+      };
+
+      recognition.onend = () => {
+        setListeningState(false);
+      };
+    }
+  }
 }
 
 /* Halaman Tugas */

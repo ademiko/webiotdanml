@@ -86,7 +86,7 @@ def execute_voice_intent(repo: BaseRepository, text: str) -> dict[str, Any]:
             "data": sesi,
         }
 
-    if "selesai belajar" in normalized or "henti belajar" in normalized:
+    if "selesai belajar" in normalized or "henti belajar" in normalized or "stop belajar" in normalized:
         sesi = repo.stop_sesi_belajar()
         balasan = (
             "Sesi belajar selesai dan sudah dicatat."
@@ -100,7 +100,7 @@ def execute_voice_intent(repo: BaseRepository, text: str) -> dict[str, Any]:
             "data": sesi,
         }
 
-    if "suhu" in normalized or "kamar" in normalized or "kondisi" in normalized:
+    if any(w in normalized for w in ("suhu", "kamar", "kondisi", "kelembapan", "kelembaban")):
         latest = repo.get_latest_sensor()
         if not latest:
             balasan = "Data sensor kamar belum tersedia."
