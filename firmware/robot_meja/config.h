@@ -35,9 +35,9 @@
 #define PIN_RELAY_KIPAS  26    // Relay 2: Kipas meja
 #define PIN_BUZZER       13    // Buzzer pengingat
 
-// Modul relay Wokwi aktif HIGH (false).
-// Ubah ke true jika modul relay fisik Anda aktif LOW.
-#define RELAY_ACTIVE_LOW false
+// Modul relay fisik umumnya aktif LOW (true).
+// Ubah ke false jika memakai simulasi Wokwi atau modul relay aktif HIGH.
+#define RELAY_ACTIVE_LOW true
 
 // ==========================================
 // 3. Parameter Otomasi Lokal & Interval
