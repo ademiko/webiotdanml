@@ -27,7 +27,7 @@ class Config:
     cors_origins: str = os.getenv("CORS_ORIGINS", "*")
     whisper_model: str = os.getenv("WHISPER_MODEL", "base")
     priority_model_path: str = os.getenv(
-        "PRIORITY_MODEL_PATH", str(PROJECT_ROOT / "ml" / "priority_rf.joblib")
+        "PRIORITY_MODEL_PATH", str(PROJECT_ROOT / "ml" / "model_robot_sklearn.joblib")
     )
     robot_timeout_minutes: int = int(os.getenv("ROBOT_TIMEOUT_MINUTES", "5"))
 
